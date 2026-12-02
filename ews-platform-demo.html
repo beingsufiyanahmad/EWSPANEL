@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EWS Lead Platform – Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef2ef; --card:#fff; --ink:#12261f; --mute:#5c6d66; --line:#d9e1dc;
+  --green:#0b6e4f; --green-d:#08523b; --gold:#e8a317; --red:#b3261e;
+  --ok:#d6efe3; --warn:#fbeacb; --bad:#f7d9d6; --info:#dfe8f7;
+  --r:10px;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0e1a15; --card:#16261f; --ink:#e6f0ea; --mute:#93a79d; --line:#27403460; --line:#294236;
+    --green:#3fbf91; --green-d:#6ad3ab; --gold:#f0b43a; --red:#ef7a72;
+    --ok:#1c4a38; --warn:#4d3b12; --bad:#4f2220; --info:#1f3558;}
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+header{background:var(--green);color:#fff;padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{margin:0;font-size:19px;font-weight:800;letter-spacing:.2px}
+.seg{display:flex;background:rgba(0,0,0,.22);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;color:#fff;padding:7px 18px;border-radius:999px;font:inherit;font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;color:#08523b}
+main{max-width:980px;margin:0 auto;padding:16px}
+.note{font-size:13px;color:var(--mute);margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:0 0 14px}
+h2{font-size:20px;margin:6px 0 12px} h3{font-size:16px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+label{display:block;font-size:13px;font-weight:600;margin:0 0 3px}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--card);color:var(--ink)}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+button.b{background:var(--green);color:#fff;border:0;padding:9px 16px;border-radius:8px;font:inherit;font-weight:700;cursor:pointer}
+button.b:hover{background:var(--green-d)}
+button.g{background:none;border:1px solid var(--line);color:var(--ink);padding:7px 12px;border-radius:8px;font:inherit;cursor:pointer}
+button.link{background:none;border:0;color:var(--green);font:inherit;font-weight:700;cursor:pointer;padding:0;text-decoration:underline}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.tbl{width:100%;border-collapse:collapse;display:block;overflow-x:auto}
+.tbl th,.tbl td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.tbl th{font-size:13px;color:var(--mute);font-weight:600}
+.badge{padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.s-pending{background:var(--info)} .s-in_process{background:var(--warn)} .s-success{background:var(--ok)} .s-rejected,.s-cancelled{background:var(--bad)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);padding:11px 18px;border-radius:10px;color:#fff;font-weight:600;z-index:9;max-width:90vw}
+.toast.ok{background:var(--green)} .toast.err{background:var(--red)}
+.otp{background:var(--warn);padding:14px;border-radius:10px;font-size:22px;font-weight:800;letter-spacing:4px;margin:0 0 12px}
+.qr{width:150px;height:150px;border:1px solid var(--line);border-radius:8px;display:block;margin:6px 0}
+.chat{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px;margin:0 0 8px}
+.msg{padding:3px 0}.msg b{color:var(--green)}
+dl{display:grid;grid-template-columns:130px 1fr;gap:6px 12px;margin:0}dt{color:var(--mute)}dd{margin:0;font-weight:600;word-break:break-word}
+.big{font-size:30px;font-weight:800}
+.muted{color:var(--mute)}
+@media (prefers-reduced-motion:no-preference){.toast{animation:up .2s ease-out}@keyframes up{from{opacity:0;transform:translate(-50%,8px)}}}
+</style>
+</head>
+<body>
+<header>
+  <h1>EWS Lead Platform</h1>
+  <div class="seg" role="group" aria-label="Role chunein">
+    <button data-role="user" aria-pressed="true">User</button>
+    <button data-role="agent" aria-pressed="false">Agent</button>
+    <button data-role="admin" aria-pressed="false">Admin</button>
+  </div>
+</header>
+<main>
+  <p class="note">Ye demo hai: data sirf is page ke andar rehta hai (refresh karne par reset). Teeno role ek hi data share karte hain, to User me lead daalo, phir Agent me jaake process karo.</p>
+  <div id="app"></div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ST = {pending:'Pending', in_process:'In Process', success:'Success', rejected:'Rejected', cancelled:'Cancelled'};
+
+const S = {
+  role:'user', view:null,           // view = lead id being opened
+  me:{user:'u1', agent:'a1'},
+  users:[{id:'u1',name:'Aman Kumar',blocked:false},{id:'u2',name:'Zoya Khan',blocked:false}],
+  agents:[{id:'a1',name:'Rahul (Agent)',blocked:false},{id:'a2',name:'Neha (Agent)',blocked:false}],
+  camps:[
+    {id:1,title:'Demat Account – Instant',rate:350,link:'https://example.com/demat',active:true},
+    {id:2,title:'Mutual Fund SIP Start',rate:200,link:'https://example.com/sip',active:true}
+  ],
+  leads:[{id:1,user:'u1',camp:1,agent:'',rate:350,d:{full_name:'Sample Customer',mobile:'9876543210',pan:'ABCDE1234F',email:'sample@mail.com',pincode:'854301',city:'Purnea',father_name:'Sample Father',ifsc:'SBIN0001234',bank_account:'123456789012',upi:'sample@oksbi'},
+          status:'pending',otp:'',qr:false,proof:'',remark:'',date:new Date().toISOString().slice(0,16).replace('T',' ')}],
+  msgs:[], nextLead:2, nextCamp:3
+};
+
+function toast(m, err){ const t=document.createElement('div'); t.className='toast '+(err?'err':'ok'); t.textContent=m; t.setAttribute('role','status'); document.body.appendChild(t); setTimeout(()=>t.remove(),2800); }
+const camp = id => S.camps.find(c=>c.id==id);
+const person = id => [...S.users,...S.agents].find(p=>p.id===id);
+const badge = s => `<span class="badge s-${esc(s)}">${esc(ST[s]||s)}</span>`;
+const lead = id => S.leads.find(l=>l.id==id);
+
+function validate(d){
+  const e=[];
+  if(!/^[A-Za-z ]{3,100}$/.test(d.full_name)) e.push('Name sirf letters me (min 3).');
+  if(!/^[6-9]\d{9}$/.test(d.mobile)) e.push('Mobile 10 digit ka ho.');
+  if(!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(d.pan)) e.push('PAN format galat (ABCDE1234F).');
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) e.push('Email galat hai.');
+  if(!/^\d{6}$/.test(d.pincode)) e.push('Pin code 6 digit ka ho.');
+  if(!/^[A-Za-z .]{2,80}$/.test(d.city)) e.push('City galat hai.');
+  if(!/^[A-Za-z .]{3,100}$/.test(d.father_name)) e.push('Father name galat hai.');
+  if(!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(d.ifsc)) e.push('IFSC galat hai.');
+  if(!/^\d{9,18}$/.test(d.bank_account)) e.push('Bank account 9-18 digit ka ho.');
+  if(!/^[\w.\-]{2,100}@[a-zA-Z]{2,64}$/.test(d.upi)) e.push('UPI ID galat hai.');
+  return e;
+}
+
+/* ---------- shared pieces ---------- */
+function chatBox(l, as){
+  const rows = S.msgs.filter(m=>m.lead===l.id).map(m=>`<div class="msg"><b>${esc(m.who)}:</b> ${esc(m.text)}</div>`).join('') || '<span class="muted">Abhi koi message nahi.</span>';
+  return `<div class="card"><h3>Chat</h3><div class="chat">${rows}</div>
+    <form data-form="chat" data-lead="${l.id}" class="row"><div style="flex:1;min-width:200px"><input name="text" maxlength="1000" placeholder="Message likhein" required aria-label="Message"></div><button class="b">Send</button></form></div>`;
+}
+
+/* ---------- USER ---------- */
+function userView(){
+  const uid=S.me.user, mine=S.leads.filter(l=>l.user===uid);
+  if(S.view){
+    const l=lead(S.view); if(!l){S.view=null;return userView();}
+    return `<button class="link" data-act="back">← Back</button>
+    <div class="card"><h2>Lead #${l.id} · ${esc(camp(l.camp).title)} ${badge(l.status)}</h2>
+      ${l.otp?`<div class="otp" aria-live="polite">Agent OTP: ${esc(l.otp)}</div>`:'<p class="muted">Agent OTP bhejega to yahan dikhega.</p>'}
+      ${l.qr?`<p>Payment QR <button class="link" data-act="dl-qr">Download</button></p><svg class="qr" viewBox="0 0 10 10" role="img" aria-label="QR code"><rect width="10" height="10" fill="#fff"/><path d="M1 1h3v3H1zM6 1h3v3H6zM1 6h3v3H1zM5 5h1v1H5zM7 6h2v1H7zM6 8h1v1H6zM8 8h1v1H8z" fill="#000"/></svg>`:''}
+      ${l.proof?`<p>Success proof: <b>${esc(l.proof)}</b></p>`:''}
+      ${l.remark?`<p>Remark: ${esc(l.remark)}</p>`:''}
+    </div>${chatBox(l)}`;
+  }
+  const earn=mine.filter(l=>l.status==='success').reduce((a,l)=>a+l.rate,0);
+  const f=(n,lab,ph,extra='')=>`<div><label for="${n}">${lab}</label><input id="${n}" name="${n}" placeholder="${ph}" required ${extra}></div>`;
+  return `<div class="card"><div class="muted">Approved earning</div><div class="big">₹${earn.toLocaleString('en-IN')}</div><small class="muted">Withdraw: Phase 2</small></div>
+  <div class="card"><h3>Naya lead submit karein</h3>
+    <form data-form="lead"><div class="grid">
+      <div><label for="camp">Campaign</label><select id="camp" name="camp" required><option value="">Chunein</option>${S.camps.filter(c=>c.active).map(c=>`<option value="${c.id}">${esc(c.title)} (₹${c.rate})</option>`).join('')}</select></div>
+      ${f('full_name','Full name','Naam')}${f('mobile','Mobile','10 digit','inputmode="numeric" maxlength="10"')}
+      ${f('pan','PAN','ABCDE1234F','maxlength="10" style="text-transform:uppercase"')}${f('email','Email','name@mail.com','type="email"')}
+      ${f('pincode','Pin code','6 digit','inputmode="numeric" maxlength="6"')}${f('city','City','City')}
+      ${f('father_name','Father name','Father ka naam')}${f('ifsc','IFSC','SBIN0001234','maxlength="11" style="text-transform:uppercase"')}
+      ${f('bank_account','Bank account','Account number','inputmode="numeric" maxlength="18"')}${f('upi','UPI ID','name@bank')}
+    </div><p><button class="b">Lead submit karein</button></p></form></div>
+  <div class="card"><h3>Meri leads</h3><table class="tbl"><tr><th>#</th><th>Campaign</th><th>Name</th><th>Status</th><th>Date</th><th></th></tr>
+    ${mine.map(l=>`<tr><td>${l.id}</td><td>${esc(camp(l.camp).title)}</td><td>${esc(l.d.full_name)}</td><td>${badge(l.status)}</td><td>${esc(l.date)}</td><td><button class="link" data-act="open" data-id="${l.id}">Open</button></td></tr>`).join('')||'<tr><td colspan="6">Abhi koi lead nahi. Upar form bhar ke pehli lead daalein.</td></tr>'}</table></div>`;
+}
+
+/* ---------- AGENT ---------- */
+function agentView(){
+  const aid=S.me.agent;
+  if(S.view){
+    const l=lead(S.view); if(!l){S.view=null;return agentView();}
+    const mine=l.agent===aid;
+    if(l.agent && !mine) return `<button class="link" data-act="back">← Back</button><div class="card">Ye lead kisi aur agent ke paas hai.</div>`;
+    const labels={full_name:'Name',mobile:'Mobile',pan:'PAN',email:'Email',pincode:'Pin code',city:'City',father_name:'Father name',ifsc:'IFSC',bank_account:'Bank A/C',upi:'UPI'};
+    return `<button class="link" data-act="back">← Back</button>
+    <div class="card"><h2>Lead #${l.id} · ${esc(camp(l.camp).title)} ${badge(l.status)}</h2>
+    ${mine?`<dl>${Object.entries(labels).map(([k,v])=>`<dt>${v}</dt><dd>${esc(l.d[k])}</dd>`).join('')}</dl>`
+      :`<p>Details dekhne ke liye lead claim karein.</p><button class="b" data-act="claim" data-id="${l.id}">Lead lo, SIP process shuru karein</button>`}</div>
+    ${mine?`
+    <div class="card"><h3>OTP box (user ko dikhega)</h3>${l.otp?`<p>Abhi: <b>${esc(l.otp)}</b></p>`:''}
+      <form data-form="otp" data-lead="${l.id}" class="row"><div><label for="otp">4 ya 6 digit</label><input id="otp" name="otp" inputmode="numeric" maxlength="6" required></div><button class="b">OTP dikhao</button>${l.otp?'<button type="button" class="g" data-act="clear-otp" data-id="'+l.id+'">OTP hatao</button>':''}</form></div>
+    <div class="card"><h3>Payment QR</h3>${l.qr?'<p>QR user ko bhej diya gaya hai.</p>':'<p class="muted">Abhi QR nahi bheja.</p>'}<button class="b" data-act="send-qr" data-id="${l.id}">${l.qr?'QR dobara bhejein':'QR bhejein (demo)'}</button></div>
+    <div class="card"><h3>Status update</h3>
+      <form data-form="status" data-lead="${l.id}"><div class="grid">
+        <div><label for="st">Status</label><select id="st" name="status">${Object.entries(ST).filter(([k])=>k!=='pending').map(([k,v])=>`<option value="${k}" ${l.status===k?'selected':''}>${v}</option>`).join('')}</select></div>
+        <div><label for="pf">Proof screenshot (Success ke liye zaroori)</label><input id="pf" name="proof" type="file" accept="image/*"></div>
+        <div><label for="rm">Remark</label><input id="rm" name="remark" value="${esc(l.remark)}"></div></div>
+      <p><button class="b">Status save karein</button></p></form></div>
+    ${chatBox(l)}`:''}`;
+  }
+  const free=S.leads.filter(l=>!l.agent&&l.status==='pending'), mine=S.leads.filter(l=>l.agent===aid);
+  const tbl=(rows,lab)=>`<table class="tbl"><tr><th>#</th><th>Campaign</th><th>Status</th><th>Date</th><th></th></tr>${rows.map(l=>`<tr><td>${l.id}</td><td>${esc(camp(l.camp).title)}</td><td>${badge(l.status)}</td><td>${esc(l.date)}</td><td><button class="link" data-act="open" data-id="${l.id}">${lab}</button></td></tr>`).join('')||'<tr><td colspan="5">Koi lead nahi.</td></tr>'}</table>`;
+  return `<div class="card"><h3>Naye leads (unassigned)</h3>${tbl(free,'Dekho / Lo')}</div><div class="card"><h3>Meri leads</h3>${tbl(mine,'Open')}</div>`;
+}
+
+/* ---------- ADMIN ---------- */
+function adminView(){
+  const agentName=id=>id?esc(person(id)?.name):'—';
+  return `
+  <div class="card"><h3>Naya campaign</h3><form data-form="camp"><div class="grid">
+    <div><label for="ct">Title</label><input id="ct" name="title" required></div>
+    <div><label for="cl">Link</label><input id="cl" name="link" type="url" placeholder="https://"></div>
+    <div><label for="cr">Rate (₹)</label><input id="cr" name="rate" type="number" min="0" step="1" required></div></div>
+    <p><button class="b">Campaign banayein</button></p></form>
+    <table class="tbl"><tr><th>ID</th><th>Title</th><th>Rate</th><th>Status</th><th></th></tr>
+    ${S.camps.map(c=>`<tr><td>${c.id}</td><td>${esc(c.title)}</td><td>₹${c.rate}</td><td>${c.active?'Active':'Paused'}</td><td><button class="g" data-act="toggle-camp" data-id="${c.id}">${c.active?'Pause karein':'Activate karein'}</button></td></tr>`).join('')}</table></div>
+
+  <div class="card"><div class="row" style="justify-content:space-between"><h3>Leads</h3><button class="b" data-act="csv">CSV download (Excel)</button></div>
+    <table class="tbl"><tr><th>#</th><th>Campaign</th><th>Name</th><th>Status</th><th>Agent</th><th>Assign</th></tr>
+    ${S.leads.map(l=>`<tr><td>${l.id}</td><td>${esc(camp(l.camp).title)}</td><td>${esc(l.d.full_name)}</td><td>${badge(l.status)}</td><td>${agentName(l.agent)}</td>
+      <td><select data-act="assign" data-id="${l.id}" aria-label="Agent assign karein"><option value="">— Unassigned —</option>${S.agents.map(a=>`<option value="${a.id}" ${l.agent===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></td></tr>`).join('')||'<tr><td colspan="6">Abhi koi lead nahi.</td></tr>'}</table></div>
+
+  <div class="card"><h3>Agents aur users</h3><table class="tbl"><tr><th>Naam</th><th>Role</th><th>Status</th><th></th></tr>
+    ${[...S.agents.map(a=>({...a,r:'Agent'})),...S.users.map(u=>({...u,r:'User'}))].map(p=>`<tr><td>${esc(p.name)}</td><td>${p.r}</td><td>${p.blocked?'Blocked':'Active'}</td><td><button class="g" data-act="block" data-id="${p.id}">${p.blocked?'Unblock karein':'Block karein'}</button></td></tr>`).join('')}</table></div>`;
+}
+
+/* ---------- render + events ---------- */
+function render(){
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.role===S.role));
+  const blocked = S.role!=='admin' && person(S.me[S.role])?.blocked;
+  $('#app').innerHTML = blocked ? '<div class="card">Aapka account block hai. Admin se contact karein.</div>'
+    : S.role==='user'?userView():S.role==='agent'?agentView():adminView();
+}
+
+document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.role=b.dataset.role;S.view=null;render();});
+
+$('#app').addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]'); if(!el||el.tagName==='SELECT')return;
+  const id=el.dataset.id, a=el.dataset.act;
+  if(a==='back'){S.view=null;}
+  else if(a==='open'){S.view=+id;}
+  else if(a==='claim'){const l=lead(id); if(l.agent){toast('Ye lead kisi aur ne le li.',1);} else {l.agent=S.me.agent;l.status='in_process';toast('Lead aapko assign ho gayi.');}}
+  else if(a==='clear-otp'){lead(id).otp='';toast('OTP hata diya.');}
+  else if(a==='send-qr'){lead(id).qr=true;toast('QR user ko bhej diya.');}
+  else if(a==='dl-qr'){toast('Demo me QR sirf dikhta hai. Plugin me real image download hoti hai.');return;}
+  else if(a==='toggle-camp'){const c=camp(id);c.active=!c.active;toast('Campaign status badal gaya.');}
+  else if(a==='block'){const p=person(id);p.blocked=!p.blocked;toast(p.blocked?'Block ho gaya.':'Unblock ho gaya.');}
+  else if(a==='csv'){csv();return;}
+  render();
+});
+
+$('#app').addEventListener('change',e=>{
+  if(e.target.dataset.act==='assign'){const l=lead(e.target.dataset.id);l.agent=e.target.value;l.status=l.agent?'in_process':'pending';toast('Assign update ho gaya.');render();}
+});
+
+$('#app').addEventListener('submit',e=>{
+  e.preventDefault();
+  const f=e.target, k=f.dataset.form, v=Object.fromEntries(new FormData(f).entries());
+  if(k==='lead'){
+    const d={full_name:v.full_name.trim(),mobile:v.mobile.replace(/\D/g,''),pan:v.pan.trim().toUpperCase(),email:v.email.trim(),pincode:v.pincode.replace(/\D/g,''),city:v.city.trim(),father_name:v.father_name.trim(),ifsc:v.ifsc.trim().toUpperCase(),bank_account:v.bank_account.replace(/\D/g,''),upi:v.upi.trim()};
+    const c=camp(v.camp); if(!c||!c.active){toast('Campaign chunein.',1);return;}
+    const err=validate(d); if(err.length){toast(err.join(' '),1);return;}
+    if(S.leads.some(l=>l.d.pan===d.pan&&l.camp===c.id&&!['rejected','cancelled'].includes(l.status))){toast('Is PAN se is campaign me lead pehle se hai.',1);return;}
+    S.leads.push({id:S.nextLead++,user:S.me.user,camp:c.id,agent:'',rate:c.rate,d,status:'pending',otp:'',qr:false,proof:'',remark:'',date:new Date().toISOString().slice(0,16).replace('T',' ')});
+    toast('Lead submit ho gayi. Agent jaldi process karega.');
+  }
+  if(k==='chat'){const l=lead(f.dataset.lead);const t=v.text.trim();if(!t)return;S.msgs.push({lead:l.id,who:S.role==='agent'?'Agent':S.role==='admin'?'Admin':'User',text:t});}
+  if(k==='otp'){const o=v.otp.replace(/\D/g,'');if(![4,6].includes(o.length)){toast('OTP 4 ya 6 digit ka ho.',1);return;}lead(f.dataset.lead).otp=o;toast('OTP user ko dikh raha hai.');}
+  if(k==='status'){
+    const l=lead(f.dataset.lead), file=f.elements.proof.files[0];
+    if(v.status==='success'&&!file&&!l.proof){toast('Success ke liye screenshot proof zaroori hai.',1);return;}
+    if(file)l.proof=file.name; l.status=v.status; l.remark=v.remark.trim(); toast('Status update ho gaya.');
+  }
+  if(k==='camp'){S.camps.push({id:S.nextCamp++,title:v.title.trim(),link:v.link.trim(),rate:Math.max(0,+v.rate||0),active:true});toast('Campaign ban gaya.');}
+  render();
+});
+
+function csv(){
+  const safe=x=>{x=String(x??'');if(/^[=+\-@]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"';};
+  const head=['ID','Date','Campaign','Name','Mobile','PAN','Email','Pincode','City','Father','IFSC','Account','UPI','Rate','Status','Agent','Remark'];
+  const rows=S.leads.map(l=>[l.id,l.date,camp(l.camp).title,l.d.full_name,l.d.mobile,l.d.pan,l.d.email,l.d.pincode,l.d.city,l.d.father_name,l.d.ifsc,l.d.bank_account,l.d.upi,l.rate,l.status,l.agent?person(l.agent).name:'',l.remark]);
+  const blob=new Blob(['\ufeff'+[head,...rows].map(r=>r.map(safe).join(',')).join('\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='leads.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  toast('CSV download ho gayi.');
+}
+render();
+</script>
+</body>
+</html>
